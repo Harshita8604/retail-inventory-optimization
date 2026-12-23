@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retail Inventory Optimization</title>
+<style>
+:root{color-scheme:light;--bg:#f6f6f4;--s:#fff;--t:#191919;--t2:#666;--line:#e4e4e0;--c1:#257de0;--c2:#f47230;--mute:#c4c4be;--crit:#dc3c3d;--warn:#fbb315;--good:#0aac23;--ser:#f18a59}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--s:#191919;--t:#efefef;--t2:#9c9c9c;--line:#333;--c1:#338ced;--c2:#e76624;--mute:#555}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:28px 16px 60px}h1{font-size:26px;line-height:1.2;margin:0 0 4px}h2{font-size:17px;margin:0}
+p{margin:4px 0}.sub{color:var(--t2);font-size:13.5px;max-width:75ch}.card{background:var(--s);border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:16px;min-width:0}
+.banner{background:var(--crit);color:#fff;padding:10px 16px;text-align:center;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:20px}.kpis .card{margin:0}.kpis b{display:block;font-size:26px;line-height:1.3}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.two{grid-template-columns:1fr;gap:0}}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--t2);white-space:nowrap}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--t2);font-size:12px}
+.scroll{overflow:auto;max-height:460px;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{text-align:right;padding:7px 9px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{position:sticky;top:0;background:var(--s);color:var(--t2);font-weight:500}.l{text-align:left}tbody.pick tr{cursor:pointer}tbody.pick tr:hover,tr.on{background:color-mix(in srgb,var(--c1) 12%,transparent)}
+.f{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}input,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--s);color:var(--t)}
+#tip{position:fixed;pointer-events:none;background:var(--t);color:var(--s);padding:6px 9px;border-radius:6px;font-size:12.5px;display:none;z-index:9;white-space:pre}
+</style></head><body><div id="test"></div><main>
+<h1>Retail inventory optimization</h1><p class="sub" id="intro"></p>
+<div class="kpis" id="kpis"></div>
+<section class="card"><h2>Monthly revenue</h2><p class="sub">Product sales before returns. Hover for returns and orders. The last month is incomplete.</p><div id="monthly"></div></section>
+<div class="two"><section class="card"><h2>Forecast error by method</h2><p class="sub" id="accnote"></p><div id="acc"></div></section>
+<section class="card"><h2>Stock status <span class="tag">simulated stock</span></h2><p class="sub">Number of products in each state. The dataset has no stock levels, so these counts show how the method works and are not findings.</p><div id="status"></div></section></div>
+<section class="card"><h2>Reorder plan <span class="tag">simulated stock</span></h2><p class="sub" id="plannote"></p>
+<div class="f"><input id="q" placeholder="Search product" aria-label="Search product"><select id="fs" aria-label="Status"><option value="">All statuses</option></select><select id="fa" aria-label="ABC class"><option value="">All ABC classes</option><option>A</option><option>B</option><option>C</option></select><span class="sub" id="count"></span></div>
+<div class="scroll"><table><thead><tr><th class="l">Code</th><th class="l">Product</th><th class="l">Class</th><th class="l">Status</th><th>Forecast</th><th>Safety stock</th><th>Reorder point</th><th>Stock (sim.)</th><th>Order</th></tr></thead><tbody class="pick" id="rows"></tbody></table></div></section>
+<section class="card"><h2 id="ptitle"></h2><p class="sub">Units sold per week</p><div id="hist"></div></section>
+<section class="card"><h2>Possible past stockouts</h2><p class="sub">Steady sellers that stopped for two or more weeks and then resumed. This is a signal from sales alone. Lost revenue assumes the previous 8-week average would have continued.</p>
+<div class="scroll"><table><thead><tr><th class="l">Code</th><th class="l">Product</th><th class="l">First week</th><th>Weeks</th><th>Est. lost revenue</th></tr></thead><tbody id="gaps"></tbody></table></div></section>
+<p class="sub" style="margin-top:20px">Data: Chen, D. (2019), Online Retail II, UCI Machine Learning Repository, CC BY 4.0. Cleaned and analysed for this project.</p>
+</main><div id="tip"></div><script>
+const D=/*DATA*/null,S=D.summary,$=i=>document.getElementById(i),tip=$('tip');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n=x=>Math.round(x).toLocaleString('en-GB'),pc=x=>(100*x).toFixed(1)+'%';
+const gbp=x=>'£'+(x>=1e6?(x/1e6).toFixed(2)+'M':x>=1e4?(x/1e3).toFixed(0)+'k':n(x));
+const M={moving_average:'Moving average',seasonal_naive:'Same weeks last year',gradient_boosting:'Gradient boosting'};
+const show=(e,t)=>{tip.textContent=t;tip.style.display='block';const w=tip.offsetWidth;tip.style.left=Math.min(e.clientX+12,innerWidth-w-8)+'px';tip.style.top=e.clientY+14+'px'},hide=()=>tip.style.display='none';
+if(S.test_data)$('test').innerHTML='<div class="banner">TEST RUN ON MADE-UP DATA. These numbers are not results.</div>';
+$('intro').textContent=`What to reorder, when, and where revenue is leaking. ${n(S.products)} products, ${S.weeks} full weeks to the week of ${S.last_week}.`;
+$('kpis').innerHTML=[['Revenue',gbp(S.revenue),'product sales, two years'],['Returned',gbp(S.returned),pc(S.returned/S.revenue)+' of revenue'],['Possible lost sales',gbp(S.possible_lost_revenue),n(S.possible_stockouts)+' suspected stockouts'],['Forecast error',pc(S.test_wape),'WAPE on unseen weeks']].map(k=>`<div class="card"><span class="sub">${k[0]}</span><b>${k[1]}</b><span class="sub">${k[2]}</span></div>`).join('');
+function line(el,xs,ys,fmt,label,tick){const W=Math.max(320,el.clientWidth),H=230,L=52,R=10,T=14,B=26,v=ys.filter(y=>y!=null),raw=Math.max(...v,1),p=10**Math.floor(Math.log10(raw)),mx=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw),X=i=>L+i*(W-L-R)/(xs.length-1),Y=y=>H-B-y/mx*(H-T-B);
+let g='';for(const f of[0,.5,1])g+=`<line x1="${L}" x2="${W-R}" y1="${Y(mx*f)}" y2="${Y(mx*f)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(mx*f)+4}" text-anchor="end">${fmt(mx*f)}</text>`;
+const st=Math.ceil(xs.length/(W/85));xs.forEach((x,i)=>{if(i%st==0&&i<xs.length-st*.4)g+=`<text x="${X(i)}" y="${H-6}" text-anchor="${i?'middle':'start'}">${tick(x)}</text>`});
+let d='',pen=0;ys.forEach((y,i)=>{if(y==null){pen=0;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(y).toFixed(1);pen=1});
+el.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}<path d="${d}" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="round"/><line class="x" y1="${T}" y2="${H-B}" stroke="var(--t2)" visibility="hidden"/><circle r="4" fill="var(--c1)" stroke="var(--s)" stroke-width="2" visibility="hidden"/></svg>`;
+const s=el.firstChild,cx=s.querySelector('.x'),c=s.querySelector('circle');s.onpointermove=e=>{const r=s.getBoundingClientRect(),i=Math.max(0,Math.min(xs.length-1,Math.round(((e.clientX-r.left)*W/r.width-L)/(W-L-R)*(xs.length-1))));if(ys[i]==null)return s.onpointerleave();cx.setAttribute('x1',X(i));cx.setAttribute('x2',X(i));c.setAttribute('cx',X(i));c.setAttribute('cy',Y(ys[i]));cx.setAttribute('visibility','visible');c.setAttribute('visibility','visible');show(e,label(i))};s.onpointerleave=()=>{hide();cx.setAttribute('visibility','hidden');c.setAttribute('visibility','hidden')}}
+function bars(el,rows){const W=Math.max(300,el.clientWidth),L=150,rh=38,mx=Math.max(...rows.map(r=>r.v),1e-9);el.innerHTML=`<svg viewBox="0 0 ${W} ${rows.length*rh+8}">`+rows.map((r,i)=>{const w=Math.max(4,r.v/mx*(W-L-70)),y=i*rh+12;return `<g data-i="${i}"><rect x="0" y="${y-8}" width="${W}" height="${rh}" fill="transparent"/><text x="0" y="${y+14}" style="fill:var(--t)">${r.icon?`<tspan style="fill:${r.c}">${r.icon}</tspan> `:''}${esc(r.k)}</text><path d="M${L} ${y}h${w-4}q4 0 4 4v12q0 4 -4 4h${4-w}z" fill="${r.c}"/><text x="${L+w+8}" y="${y+14}" style="fill:var(--t)">${r.t}</text></g>`}).join('')+'</svg>';el.querySelectorAll('g').forEach(g=>{g.onpointermove=e=>show(e,rows[g.dataset.i].h);g.onpointerleave=hide})}
+$('accnote').textContent=`Error on demand over ${S.horizon} weeks, on later weeks not used to pick the method. Lower is better. Chosen: ${M[S.method].toLowerCase()}. The reorder point would have covered demand ${pc(S.test_coverage)} of the time (target 95%).`;
+const P=D.plan.map(r=>Object.fromEntries(D.plan_cols.map((c,i)=>[c,r[i]]))),ST=[['Stockout risk','▲','var(--crit)'],['Reorder','●','var(--warn)'],['Overstock','■','var(--ser)'],['Healthy','✓','var(--good)']],icon=Object.fromEntries(ST.map(s=>[s[0],s]));
+function charts(){line($('monthly'),D.monthly.map(m=>m.month),D.monthly.map(m=>m.revenue),gbp,i=>{const m=D.monthly[i];return `${m.month}\nRevenue ${gbp(m.revenue)}\nReturned ${gbp(m.returned)}\nOrders ${n(m.orders)}`+(m.yoy_growth==null?'':`\nVs last year ${(100*m.yoy_growth).toFixed(0)}%`)},x=>x);
+bars($('acc'),D.accuracy.filter(a=>a.stage=='test').sort((a,b)=>a.wape-b.wape).map(a=>({k:M[a.method],v:a.wape,t:pc(a.wape)+(a.chosen?' chosen':''),c:a.chosen?'var(--c1)':'var(--mute)',h:`WAPE ${pc(a.wape)}\nBias ${pc(a.bias)}\nCoverage ${pc(a.coverage)}`})));
+bars($('status'),ST.map(([k,i,c])=>{const m=P.filter(p=>p.status==k);return{k,icon:i,c,v:m.length,t:n(m.length),h:`${k}\n${n(m.length)} of ${n(P.length)} products`}}));pick(cur)}
+$('plannote').textContent=`Forecast covers the next ${S.horizon} weeks (${S.lead_time}-week assumed lead time plus a weekly review). Reorder point = forecast + safety stock. Click a row for its sales history.`;
+$('fs').innerHTML+=ST.map(s=>`<option>${s[0]}</option>`).join('');let cur=P[0]?.stock_code;
+function table(){const q=$('q').value.toLowerCase(),r=P.filter(p=>(!$('fs').value||p.status==$('fs').value)&&(!$('fa').value||p.abc_class==$('fa').value)&&(p.stock_code+' '+p.description).toLowerCase().includes(q));$('count').textContent=`${n(r.length)} products`+(r.length>200?', first 200 by revenue shown':'');
+$('rows').innerHTML=r.slice(0,200).map(p=>`<tr data-c="${esc(p.stock_code)}" class="${p.stock_code==cur?'on':''}"><td class="l">${esc(p.stock_code)}</td><td class="l">${esc(p.description)}</td><td class="l">${p.abc_class}</td><td class="l"><span style="color:${icon[p.status][2]}">${icon[p.status][1]}</span> ${p.status}</td><td>${n(p.forecast_units)}</td><td>${n(p.safety_stock)}</td><td>${n(p.reorder_point)}</td><td>${n(p.simulated_stock)}</td><td>${n(p.order_qty)}</td></tr>`).join('')}
+function pick(c){cur=c;const p=P.find(x=>x.stock_code==c),h=D.history[c];$('ptitle').textContent=`${p.stock_code} ${p.description}`;if(h)line($('hist'),D.weeks,h,n,i=>`Week of ${D.weeks[i]}\n${n(h[i])} units`,x=>x.slice(0,7));else $('hist').innerHTML='<p class="sub">Weekly history is included for the top 300 products only. See fact_weekly_sales.csv for the rest.</p>'}
+$('rows').onclick=e=>{const r=e.target.closest('tr');if(r){pick(r.dataset.c);document.querySelectorAll('tr.on').forEach(x=>x.classList.remove('on'));r.classList.add('on')}};
+['q','fs','fa'].forEach(i=>$(i).oninput=table);
+$('gaps').innerHTML=D.gaps.map(g=>`<tr><td class="l">${esc(g.stock_code)}</td><td class="l">${esc(g.description)}</td><td class="l">${g.first_week}</td><td>${g.weeks_out}</td><td>£${n(g.est_lost_revenue)}</td></tr>`).join('')||'<tr><td class="l" colspan="5">None found.</td></tr>';
+table();charts();let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(charts,150)});
+</script></body></html>

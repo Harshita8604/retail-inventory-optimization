@@ -1,0 +1,6 @@
+data/raw/*
+!data/raw/README.md
+data/*.db
+outputs/test/
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,33 @@
+// Create each measure in Power BI Desktop: Modeling > New measure.
+// Not yet run in Power BI Desktop.
+
+Revenue = SUM(fact_weekly_sales[revenue])
+Units Sold = SUM(fact_weekly_sales[units])
+
+Revenue Last Year =
+CALCULATE([Revenue], DATEADD(dim_date[Date], -364, DAY))
+
+Revenue YoY % =
+DIVIDE([Revenue] - [Revenue Last Year], [Revenue Last Year])
+
+Return Rate =
+DIVIDE(SUM(dim_product[returned]), SUM(dim_product[revenue]))
+
+// Uses the ASSUMED unit cost
+Estimated Margin % =
+DIVIDE(SUM(dim_product[est_margin]), SUM(dim_product[revenue]) - SUM(dim_product[returned]))
+
+// The four measures below use SIMULATED stock
+Products To Reorder =
+CALCULATE(COUNTROWS(inventory_plan), inventory_plan[order_qty] > 0)
+
+Stockout Risk Products =
+CALCULATE(COUNTROWS(inventory_plan), inventory_plan[status] = "Stockout risk")
+
+Suggested Order Units = SUM(inventory_plan[order_qty])
+Excess Stock Value = SUM(inventory_plan[excess_value])
+
+Possible Lost Revenue = SUM(possible_stockouts[est_lost_revenue])
+
+Forecast WAPE =
+CALCULATE(MAX(forecast_accuracy[wape]), forecast_accuracy[stage] = "test", forecast_accuracy[chosen] = TRUE())
