@@ -1,0 +1,12 @@
+step,rows
+raw rows,1067371
+removed: invoice already in earlier sheet,22523
+removed: exact duplicate line,11812
+"removed: not a product code (postage, fees, manual)",5980
+removed: price zero or negative (stock write-offs),5928
+removed: sign does not match invoice type,0
+removed: sale fully cancelled within 7 days,2529
+removed: the matching cancellation line,2529
+kept: sales lines,1000685
+kept: return lines,15385
+info: kept sales lines with no customer id,226637

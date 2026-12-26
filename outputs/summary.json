@@ -1,0 +1,27 @@
+{
+  "test_data": false,
+  "weeks": 104,
+  "last_week": "2011-11-28",
+  "products": 4701,
+  "products_forecast": 2413,
+  "revenue": 19198546.89,
+  "returned": 310135.81,
+  "below_median_price": 2633578.57,
+  "possible_lost_revenue": 473460.3025,
+  "possible_stockouts": 750,
+  "method": "gradient_boosting",
+  "test_wape": 0.4960883980021212,
+  "test_bias": -0.001198490206368863,
+  "test_coverage": 0.8571223434807582,
+  "fallback_products": 0,
+  "sim_excess_value": 377763.96075,
+  "sim_status": {
+    "Overstock": 937,
+    "Reorder": 591,
+    "Stockout risk": 525,
+    "Healthy": 360
+  },
+  "horizon": 4,
+  "lead_time": 3,
+  "cost_ratio": 0.55
+}
